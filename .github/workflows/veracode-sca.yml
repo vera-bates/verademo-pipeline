@@ -1,0 +1,36 @@
+name: Veracode SCA Scan
+
+on:
+  push:
+    branches: main
+  pull_request:
+    branches: main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sca-scan:
+    name: Maven Build and SCA Scan
+    runs-on: ubuntu-latest
+
+    steps:
+      # Checkout source
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      # Install Java 21
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      # Build and Run SCA Scan
+      - name: Veracode SCA Agent Scan
+        env:
+          SRCCLR_API_TOKEN: ${{ secrets.SRCCLR_API_TOKEN }}
+        run: |
+          mvn -f app/pom.xml clean compile com.srcclr:srcclr-maven-plugin:scan
