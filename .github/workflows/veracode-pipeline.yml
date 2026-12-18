@@ -1,0 +1,53 @@
+name: Veracode Pipeline Scan
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pipeline-scan:
+    name: Build and Security Scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build application
+        run: mvn -B -f app/pom.xml clean package -Dproject.build.outputTimestamp=
+
+      - name: Download Pipeline Scanner
+        run: |
+          curl -sSLO https://downloads.veracode.com/securityscan/pipeline-scan-LATEST.zip
+          unzip -o pipeline-scan-LATEST.zip pipeline-scan.jar
+
+      - name: Run Veracode Pipeline Scan
+        env:
+          VERACODE_API_ID: ${{ secrets.VERACODE_API_ID }}
+          VERACODE_API_KEY: ${{ secrets.VERACODE_API_KEY }}
+        run: |
+          java -jar pipeline-scan.jar \
+            --veracode_api_id "$VERACODE_API_ID" \
+            --veracode_api_key "$VERACODE_API_KEY" \
+            --file app/target/verademo.war \
+            --baseline_file baseline.json \
+            --fail_on_severity="Very High, High" \
+            --json_output_file results.json \
+            --issue_details true
